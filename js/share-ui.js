@@ -54,7 +54,9 @@
     node("btn-share-copy").addEventListener("click", async () => {
       if (!currentUrl) return;
       const copied = currentUrl;
-      const version = revision;
+      const version = ++revision;
+      statusKey = "";
+      node("share-status").textContent = "";
       const stillCurrent = () => revision === version && currentUrl === copied;
       try {
         await writeClipboard(copied);
