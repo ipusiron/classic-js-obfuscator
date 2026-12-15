@@ -411,6 +411,7 @@ function initTutorial() {
     content.innerHTML = t(step.content);
 
     // ボタンの状態更新
+    if (index === 0 && document.activeElement === prevBtn) nextBtn.focus({ preventScroll: true });
     prevBtn.disabled = index === 0;
     nextBtn.textContent = t(index === steps.length - 1 ? "complete" : "next");
 

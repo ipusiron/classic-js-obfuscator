@@ -115,6 +115,7 @@ function createUI({ clipboard, fallbackThrows = false } = {}) {
       clipboard: {
         writeText(value) {
           clipboardValues.push(value);
+          if (typeof clipboard === "function") return clipboard();
           return clipboard || Promise.reject(new Error("Clipboard API denied"));
         }
       }
@@ -149,7 +150,8 @@ function createUI({ clipboard, fallbackThrows = false } = {}) {
     window.location.hash = value;
     if (dispatch) windowListeners.get("hashchange")();
   }
-  return { node, click, input, hash, changeLanguage, generate, invalidate, clipboardValues, fallbackValues, runCount: () => executions };
+  return { node, click, input, hash, changeLanguage, generate, invalidate, clipboardValues, fallbackValues, runCount: () => executions,
+    document, initTutorial: context.initTutorial };
 }
 
 for (const mutation of ["key", "language"]) {
@@ -241,6 +243,38 @@ for (const resolution of ["resolve", "reject"]) {
     assert.equal(ui.node("btn-share-copy").disabled, true);
     assert.deepEqual(ui.clipboardValues, [url]);
     assert.deepEqual(ui.fallbackValues, []);
+  });
+}
+
+test("returning to the first tutorial step keeps focus on an enabled control", () => {
+  const ui = createUI();
+  ui.document.querySelector = () => null;
+  Object.defineProperty(ui.node("tutorial-content"), "innerHTML", { value: "", writable: true });
+  ui.initTutorial();
+  ui.click("tutorial-next");
+  ui.node("tutorial-prev").focus();
+  ui.click("tutorial-prev");
+  assert.equal(ui.node("tutorial-prev").disabled, true);
+  assert.equal(ui.document.activeElement, ui.node("tutorial-next"));
+});
+
+for (const lastSucceeds of [true, false]) {
+  test("only the latest URL copy can report " + (lastSucceeds ? "success" : "failure"), async () => {
+    const older = deferred(), latest = deferred();
+    const queue = [older.promise, latest.promise];
+    const ui = createUI({ clipboard: () => queue.shift() });
+    ui.click("btn-share-create");
+    const first = ui.click("btn-share-copy");
+    const second = ui.click("btn-share-copy");
+    if (lastSucceeds) latest.resolve();
+    else latest.reject(new Error("Denied"));
+    await second;
+    const focused = ui.document.activeElement;
+    if (lastSucceeds) older.reject(new Error("Denied"));
+    else older.resolve();
+    await first;
+    assert.equal(ui.document.activeElement, focused);
+    assert.equal(ui.node("share-status").textContent, i18n.messages.ja[lastSucceeds ? "shareCopied" : "shareCopyManual"]);
   });
 }
 
